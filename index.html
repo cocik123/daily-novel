@@ -44,14 +44,14 @@ nav div{max-width:580px;margin:auto;display:flex;gap:4px}nav button{box-shadow:n
 dialog{border:0;border-radius:16px;padding:16px;width:min(340px,calc(100% - 28px));max-height:80dvh;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 12px 40px #0006}dialog::backdrop{background:#0005}
 .file{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);font-weight:500}.file input{position:absolute;inset:0;width:100%;opacity:0}.file:focus-within{outline:3px solid var(--hi)}
 #msg{position:fixed;inset:auto 0 calc(106px + env(safe-area-inset-bottom,0px));margin:auto;width:fit-content;max-width:calc(100% - 28px);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;font-size:15px}
-.toc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.toc button{text-align:left;font-size:15px;line-height:1.3}
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.toc h2{grid-column:1/-1;font-size:15px;margin:10px 0 0}.toc [aria-current]{font-weight:700;box-shadow:inset 0 0 0 2px var(--ink)}.toc button{text-align:left;font-size:15px;line-height:1.3}
 .help details{border-bottom:1px solid var(--line)}
 </style></head><body>
 <main id="app"></main><p role="status" id="msg"></p>
 <dialog id="sheet"></dialog>
 <nav aria-label="메뉴"><div><button id="t-feed">이어서</button><button id="t-theory">이론</button><button id="t-build">짓기</button><button id="t-mine">내 글</button><button id="t-all">전체</button><button id="t-help">도움말</button></div></nav>
-<script src="data.js?v=3"></script>
-<script src="theory.js?v=3"></script>
+<script src="data.js?v=4"></script>
+<script src="theory.js?v=4"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),box=$('sheet'),esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -93,7 +93,8 @@ const lesPanel=x=>pane==0?`<div class="box live">${x.k.map(t=>`<p class="ko">${t
 :pane==2?x.d.map(([t,v])=>`<p><b>${t}</b><br>${v}</p>`).join('')
 :pane==3?x.m.map(([t,v,g])=>`<div class="box flat"><b>${t}</b><p style="margin:2px 0 4px">${v}</p><p style="margin:0"><b style="color:var(--ok)">고치기</b> ${g}</p></div>`).join('')
 :`<div class="help">${fold(x.q,'q')}<details name="q"><summary><b>외우는 고리</b></summary><p>${x.r}</p></details></div><h2>손으로 해 보기</h2><div class="row">${K.filter(c=>c.no==x.no).map(c=>`<button data-card="${c.id}">${c.ti}</button>`).join('')}</div><p><a href="https://app.notion.com/p/${NOTE[x.no]}" target="_blank" rel="noopener">노션에서 예문까지 길게 읽기</a></p>`;
-const theoryView=()=>{if(toc)return`<h1>이론</h1><div class="toc">${L.map(x=>`<button data-les="${x.no}">${x.ti}${known(x)?' ✓':''}</button>`).join('')}</div>`;
+const TH={1:'이야기의 바탕',11:'문장과 짜임',21:'독자의 마음',31:'한 걸음 더',34:'속과 뼈대',41:'끝까지 쓰기'};
+const theoryView=()=>{if(toc)return`<h1>이론</h1><div class="toc">${L.map(x=>`${TH[x.no]?`<h2>${TH[x.no]}</h2>`:''}<button data-les="${x.no}" ${x==les()?'aria-current="true"':''}>${x.ti}${known(x)?' ✓':''}</button>`).join('')}</div>`;
  const x=les();return`<div class="top"><h1>${x.ti}</h1><button data-toc>목록</button></div><small class="term">${x.t}</small><div class="tabs">${LP.map((t,i)=>`<button data-pane="${i}" aria-pressed="${pane==i}">${t}</button>`).join('')}</div><div id="panel">${lesPanel(x)}</div><div class="act"><div><button data-go="-1" aria-label="이전" ${x.no>1?'':'disabled'}>‹</button>${known(x)?'<button data-undo>익힘 취소</button>':'<button class="go" data-learn>익혔어요</button>'}<button data-go="1" aria-label="다음" ${x.no<L.length?'':'disabled'}>›</button></div></div>`};
 // 이어서에 섞여 나온 이론 복습. 맞힐 때마다 다른 물음이 나온다
 const lq=x=>x.q[S.p[x.id].b%x.q.length];
@@ -160,7 +161,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
  else if('ans'in d){const p=S.p[f.x.id],ok=d.ans=='1',early=p.d>day(),n=!ok?0:early?p.b:Math.min(p.b+1,6);// 때가 안 된 것을 미리 맞힌 것은 간격에 넣지 않는다
   save(f.x.id,{s:p.s,d:ok&&early?p.d:day(GAP[n]),b:n});f.done=true;step(1)}
  else if(d.les){S.th=+d.les;local();pane=0;toc=false;go('theory')}
- else if('toc'in d){toc=true;show()}
+ else if('toc'in d){toc=true;show();app.querySelector('[aria-current]')?.scrollIntoView({block:'center'})}
  else if(d.card)openCard(d.card);
  else if(d.edit){openCard(d.edit);pane=3;draw()}
  else if(d.seed){seed[d.seed]=draw1(d.seed,seed[d.seed]);b.lastChild.textContent=seed[d.seed]}
