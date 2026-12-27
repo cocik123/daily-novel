@@ -44,35 +44,38 @@ nav div{max-width:580px;margin:auto;display:flex;gap:4px}nav button{box-shadow:n
 dialog{border:0;border-radius:16px;padding:16px;width:min(340px,calc(100% - 28px));max-height:80dvh;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 12px 40px #0006}dialog::backdrop{background:#0005}
 .file{position:relative;display:grid;place-items:center;min-height:44px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);font-weight:500}.file input{position:absolute;inset:0;width:100%;opacity:0}.file:focus-within{outline:3px solid var(--hi)}
 #msg{position:fixed;inset:auto 0 calc(106px + env(safe-area-inset-bottom,0px));margin:auto;width:fit-content;max-width:calc(100% - 28px);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 14px;font-size:15px}
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.toc button{text-align:left;font-size:15px;line-height:1.3}
 .help details{border-bottom:1px solid var(--line)}
 </style></head><body>
 <main id="app"></main><p role="status" id="msg"></p>
 <dialog id="sheet"></dialog>
-<nav aria-label="메뉴"><div><button id="t-feed">이어서</button><button id="t-build">짓기</button><button id="t-mine">내 글</button><button id="t-all">전체</button><button id="t-help">도움말</button></div></nav>
-<script src="data.js?v=1"></script>
+<nav aria-label="메뉴"><div><button id="t-feed">이어서</button><button id="t-theory">이론</button><button id="t-build">짓기</button><button id="t-mine">내 글</button><button id="t-all">전체</button><button id="t-help">도움말</button></div></nav>
+<script src="data.js?v=2"></script>
+<script src="theory.js?v=2"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),box=$('sheet'),esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-const GAP=[1,2,4,7,15,30,60],LS='yarn-v1',TABS=['feed','build','mine','all','help'];
-// p 카드 기록, m 카드에 쓴 글, st 이야기들, c 새 카드를 몇 장 보았나, cur 보던 이야기
-let S={p:{},m:{},st:[],c:0,cur:''};
+const GAP=[1,2,4,7,15,30,60],LS='yarn-v1',TABS=['feed','theory','build','mine','all','help'];
+// p 카드와 이론 기록(이론은 L번호), th 읽던 이론, m 카드에 쓴 글, st 이야기들, c 새 카드를 몇 장 보았나, cur 보던 이야기
+let S={p:{},m:{},st:[],c:0,cur:'',th:1};
 const read=()=>{try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch{}};read();
 let timer;const tell=t=>{$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',4000)};
 // 글을 잃는 것이 가장 나쁘다. 저장이 안 되면 조용히 넘어가지 않고 알린다
 const local=()=>{try{localStorage.setItem(LS,JSON.stringify(S));return true}catch{tell('기기에 저장하지 못했어요. 쓴 글을 복사해 두세요.');return false}};
 const save=(k,v)=>{S.p[k]={...v,t:Date.now()};local()};
-const known=x=>S.p[x.id]?.s,due=()=>K.filter(x=>known(x)&&S.p[x.id].d<=day());
+const known=x=>S.p[x.id]?.s,due=()=>[...K,...L].filter(x=>known(x)&&S.p[x.id].d<=day());
 const story=()=>S.st.find(o=>o.id==S.cur);
-let view='feed',at=0,pane=0,part=0;
+let view='feed',at=0,pane=0,part=0,toc=false;
 // 이어 보기: 하루 몫 없이 하던 데서 이어 간다. 새 카드 두 장마다 다시 볼 카드를 하나 섞는다(다른 데일리 앱과 같다)
 let feed=[],fi=0;
 const pick=()=>{const seen=new Set(feed.map(f=>f.x)),old=q=>q.sort((a,b)=>S.p[a.id].t-S.p[b.id].t)[0];
  const d=old(due().filter(x=>!seen.has(x))),n=K.find(x=>!known(x)&&!seen.has(x));
  if(d&&(S.c>=2||!n))return{x:d,r:true};if(n)return{x:n,r:false};
- const k=K.filter(known),o=old(k.filter(x=>!seen.has(x)))||old(k.filter(x=>x!=feed.at(-1)?.x));return o?{x:o,r:true}:null};
+ const k=[...K,...L].filter(known),o=old(k.filter(x=>!seen.has(x)))||old(k.filter(x=>x!=feed.at(-1)?.x));return o?{x:o,r:true}:null};
 let one={};// 전체나 짓기에서 연 카드
 const card=()=>view=='card'?one:feed[fi]||{};
-const step=n=>{if(view=='card'){if(K[at+n]){at+=n;one={x:K[at]};pane=0;show()}return}if(view!='feed'||fi+n<0)return;
+const les=()=>L[S.th-1]||L[0];
+const step=n=>{if(view=='theory'){if(!toc&&L[S.th-1+n]){S.th+=n;local();pane=0;show()}return}if(view=='card'){if(K[at+n]){at+=n;one={x:K[at]};pane=0;show()}return}if(view!='feed'||fi+n<0)return;
  if(fi+n==feed.length){S.c=feed[fi]?.r?0:(S.c||0)+1;local();const f=pick();if(!f)return;feed.push(f)}fi+=n;pane=0;show()};
 const openCard=id=>{at=K.indexOf(by[id]);one={x:by[id]};pane=0;view='card';show()};
 
@@ -80,12 +83,24 @@ const PANES=['견주기','까닭','가려보기','써 보기'];
 // 보기 순서는 카드를 열 때 한 번 섞고, 그 카드에 있는 동안에는 그대로 둔다
 const order=f=>f.o??=f.x.ask.o.map((_,i)=>[Math.random(),i]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
 const panel=f=>{const x=f.x,from=FROM[x.id];return pane==0?`<div class="box flat"><small>밋밋한 글</small><p class="prose">${x.A}</p></div><div class="box live"><small>살린 글</small><p class="prose">${x.B}</p></div><p>${x.b}</p>`
-:pane==1?`<p>${x.w}</p><p><b>${x.l[0]}에서도</b><br>${x.l[1]}</p>${x.n?`<p><b>${x.n[0]}</b><br>${x.n[1]}</p>`:''}<p><a href="https://app.notion.com/p/${NOTE[x.no]}" target="_blank" rel="noopener">노션 레슨 ${String(x.no).padStart(2,'0')}에서 더 읽기</a></p>`
+:pane==1?`<p>${x.w}</p><p><b>${x.l[0]}에서도</b><br>${x.l[1]}</p>${x.n?`<p><b>${x.n[0]}</b><br>${x.n[1]}</p>`:''}<div class="row"><button data-les="${x.no}">이론 공부하기: ${L[x.no-1].ti}</button></div>`
 :pane==2?`<p><b>${x.ask.q}</b></p>${order(f).map(i=>{const m=f.a==null?'':i==x.ask.ok?'ok':i==f.a?'no':'';return`<button class="opt ${m}" data-opt="${i}" ${f.a==null?'':'disabled'}>${x.ask.o[i]}${m=='ok'?' <b>✓ 이거예요</b>':m?' <b>✗ 고른 것</b>':''}</button>`}).join('')}<p aria-live="polite">${f.a==null?'':x.ask.why}</p>`
 :`${from&&S.m[from]?`<div class="box flat"><small>전에 쓴 글</small><p class="prose">${esc(S.m[from])}</p></div>`:''}<p><label for="mine"><b>${x.try}</b></label></p><textarea id="mine" placeholder="한 줄이면 돼요">${esc(S.m[x.id]||'')}</textarea><details><summary>보기 글 펼치기</summary><p class="prose">${x.s}</p></details>`};
+// 이론: 칸으로 나눠 스크롤을 줄인다. 용어와 물음은 이름만 먼저 보여 뜻을 떠올려 볼 틈을 둔다
+const LP=['핵심','용어','도구','실수','떠올리기'],fold=(a,n,o)=>a.map(([t,v],i)=>`<details name="${n}" ${o&&!i?'open':''}><summary><b>${t}</b></summary><p>${v}</p></details>`).join('');
+const lesPanel=x=>pane==0?`<div class="box live">${x.k.map(t=>`<p class="ko">${t}</p>`).join('')}</div><div class="help">${fold(x.p,'p',true)}</div>`
+:pane==1?`<div class="help">${fold(x.w,'w',true)}</div>`
+:pane==2?x.d.map(([t,v])=>`<p><b>${t}</b><br>${v}</p>`).join('')
+:pane==3?x.m.map(([t,v,g])=>`<div class="box flat"><b>${t}</b><p style="margin:2px 0 4px">${v}</p><p style="margin:0"><b style="color:var(--ok)">고치기</b> ${g}</p></div>`).join('')
+:`<div class="help">${fold(x.q,'q')}<details name="q"><summary><b>외우는 고리</b></summary><p>${x.r}</p></details></div><h2>손으로 해 보기</h2><div class="row">${K.filter(c=>c.no==x.no).map(c=>`<button data-card="${c.id}">${c.ti}</button>`).join('')}</div><p><a href="https://app.notion.com/p/${NOTE[x.no]}" target="_blank" rel="noopener">노션에서 예문까지 길게 읽기</a></p>`;
+const theoryView=()=>{if(toc)return`<h1>이론</h1><div class="toc">${L.map(x=>`<button data-les="${x.no}">${x.ti}${known(x)?' ✓':''}</button>`).join('')}</div>`;
+ const x=les();return`<div class="top"><h1>${x.ti}</h1><button data-toc>목록</button></div><small class="term">${x.t}</small><div class="tabs">${LP.map((t,i)=>`<button data-pane="${i}" aria-pressed="${pane==i}">${t}</button>`).join('')}</div><div id="panel">${lesPanel(x)}</div><div class="act"><div><button data-go="-1" aria-label="이전" ${x.no>1?'':'disabled'}>‹</button>${known(x)?'<button data-undo>익힘 취소</button>':'<button class="go" data-learn>익혔어요</button>'}<button data-go="1" aria-label="다음" ${x.no<L.length?'':'disabled'}>›</button></div></div>`};
+// 이어서에 섞여 나온 이론 복습. 맞힐 때마다 다른 물음이 나온다
+const lq=x=>x.q[S.p[x.id].b%x.q.length];
 const secret=f=>f.r&&!f.done&&!f.open;// 아직 답을 보지 않은 복습
-const cardView=()=>{const f=card(),x=f.x;if(!x)return'';const ask=f.r&&!f.done;
- return(secret(f)?`<h1>떠올려 보기</h1><p class="ko" style="font-size:22px;margin-top:14px">${x.a}</p>`
+const cardView=()=>{const f=card(),x=f.x;if(!x)return'';const ask=f.r&&!f.done,q=x.q&&(f.q??=lq(x));
+ return(secret(f)?`<h1>떠올려 보기</h1><p class="ko" style="font-size:22px;margin-top:14px">${q?q[0]:x.a}</p>`
+ :q?`<h1>${x.ti}</h1><small class="term">${x.t}</small><p class="ko">${q[0]}</p><p>${q[1]}</p><p>${x.r}</p><div class="row"><button data-les="${x.no}">이론 다시 보기</button></div>`
  :`<h1>${x.ti}</h1><small class="term">${x.t}</small><p class="ko">${x.z}</p><div class="tabs">${PANES.map((t,i)=>`<button data-pane="${i}" aria-pressed="${pane==i}">${t}</button>`).join('')}</div><div id="panel">${panel(f)}</div>`)
  +`<div class="act"><div><button data-go="-1" aria-label="이전" ${(view=='card'?at:fi)?'':'disabled'}>‹</button>${secret(f)?'<button class="go" data-open>답 보기</button>':ask?'<button data-ans="0">몰랐어요</button><button class="go" data-ans="1">기억났어요</button>':f.r?'<span style="flex:1"></span>':known(x)?'<button data-undo>익힘 취소</button>':'<button class="go" data-learn>익혔어요</button>'}<button data-go="1" aria-label="다음" ${view=='feed'||at<K.length-1?'':'disabled'}>›</button></div></div>`};
 
@@ -110,10 +125,10 @@ const help=()=>`<h1>도움말</h1><div class="help">
 <details><summary><b>익혔어요를 누르면</b></summary><p>얼마 뒤 새 카드 사이에 물음으로 다시 나와요. 잊을 때쯤 떠올려야 기억이 단단해져요. 누르지 않아도 다음 카드로 넘어갈 수 있어요.</p></details>
 <details><summary><b>짓기</b></summary><p>씨앗은 서로 상관없는 것들을 섞어 줘요. 머리는 떨어진 것을 보면 이을 까닭을 찾는데, 그 까닭이 이야기가 돼요.</p><p>뼈대는 다 채우지 않아도 돼요. 막히면 ‘카드’를 눌러 관련된 기술을 보고 오세요. ‘짓기’를 누르면 쓰던 이야기로 돌아와요.</p><p>‘소리로 듣기’는 고칠 때 써요. 눈은 빠진 곳을 메워 읽지만 귀는 걸리는 곳을 알아채요.</p></details>
 <details><summary><b>내 글과 백업</b></summary><p>카드에서 쓴 조각은 ‘내 글’에 모이고, 이야기 본문에 넣을 수 있어요. 글은 이 기기에만 저장되고 어디로도 보내지 않아요. 폰을 바꾸거나 브라우저 데이터를 지우기 전에 ‘전체’ 맨 아래에서 백업하세요.</p></details>
-<details><summary><b>노션 레슨과의 관계</b></summary><p>카드 한 장은 노션 「소설」 레슨 하나와 이어져요. 깊은 이론은 노션에서 읽고, 여기서는 짬짬이 손으로 해 봐요.</p></details></div>`;
+<details><summary><b>이론</b></summary><p>읽던 레슨이 바로 열려요. ‘핵심’에서 원리를 읽고, ‘용어’는 뜻을 떠올려 본 뒤 눌러 보세요. ‘떠올리기’ 아래에서 그 이론을 손으로 해 보는 카드로 갈 수 있어요. 카드의 ‘까닭’에서도 이론으로 갈 수 있어요.</p><p>‘익혔어요’를 누르면 얼마 뒤 ‘이어서’에 물음으로 나와요. 노션 「소설」 레슨을 간추린 것이라, 예문까지 길게 읽고 싶으면 노션에서 보세요.</p></details></div>`;
 
 const nav=()=>{for(const v of TABS){const b=$('t-'+v);v==view||(view=='card'&&v=='all')?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}};
-const draw=()=>{nav();const o=story();app.innerHTML=view=='feed'||view=='card'?cardView():view=='build'?(o?storyView(o):listView()):view=='mine'?mineView():view=='all'?allView():help()};
+const draw=()=>{nav();const o=story();app.innerHTML=view=='feed'||view=='card'?cardView():view=='build'?(o?storyView(o):listView()):view=='theory'?theoryView():view=='mine'?mineView():view=='all'?allView():help()};
 const show=()=>{hush();draw();scrollTo(0,0)};
 
 // 본문 듣기. 긴 글은 도중에 끊기는 기기가 있어서 문장씩 나눠 넣는다
@@ -124,7 +139,7 @@ const saveFile=(n,data,type)=>{const a=document.createElement('a');a.href=URL.cr
 const D=/^(\d{4}-\d\d-\d\d)?$/,str=v=>typeof v=='string'?v:'',obj=v=>v&&typeof v=='object'?v:{};
 // 불러오기: 이 기기의 글을 덮어쓰지 않는다. 카드 글은 비어 있을 때만, 이야기는 더 나중에 고친 쪽을 남긴다
 const restore=async file=>{try{const o=JSON.parse(await file.text());if(o?.app!='yarn')throw 0;let n=0;
- for(const[k,b]of Object.entries(obj(o.p))){if(!Object.hasOwn(by,k)||!b||!D.test(b.s)||!D.test(b.d))continue;const a=S.p[k];if(!a||+b.t>a.t){S.p[k]={s:b.s,d:b.d,b:Math.max(0,Math.min(6,+b.b|0)),t:+b.t||0};n++}}
+ for(const[k,b]of Object.entries(obj(o.p))){if(!(Object.hasOwn(by,k)||L.some(x=>x.id==k))||!b||!D.test(b.s)||!D.test(b.d))continue;const a=S.p[k];if(!a||+b.t>a.t){S.p[k]={s:b.s,d:b.d,b:Math.max(0,Math.min(6,+b.b|0)),t:+b.t||0};n++}}
  for(const[k,t]of Object.entries(obj(o.m)))if(Object.hasOwn(by,k)&&str(t)&&!S.m[k]){S.m[k]=t;n++}
  for(const b of Array.isArray(o.st)?o.st:[]){if(!/^[a-z0-9]+$/.test(b?.id))continue;const c={id:b.id,ti:str(b.ti),d:str(b.d),t:+b.t||0,s:Object.fromEntries(SLOTS.map(s=>[s.k,str(obj(b.s)[s.k])]))},i=S.st.findIndex(a=>a.id==c.id);if(i<0)S.st.push(c);else if(c.t>S.st[i].t)S.st[i]=c;else continue;n++}
  if(!local())return;draw();tell(n?'불러왔어요.':'이미 최신이에요.')}catch{tell('이 파일은 Yarn 백업이 아니에요.')}};
@@ -135,15 +150,17 @@ app.addEventListener('input',e=>{const t=e.target,v=t.value,o=story();
  if(!o||t.type=='file')return;if(t.id=='ti')o.ti=v;else if(t.id=='body')o.d=v;else if(t.dataset.slot)o.s[t.dataset.slot]=v;else return;o.t=Date.now();local()});
 const ask=h=>{box.innerHTML=h;box.showModal()};
 const go=v=>{view=v;show()};
-app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,f=card(),o=story();
+app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,f=view=='theory'?{x:les()}:card(),o=story();
  if(d.pane){pane=+d.pane;draw()}
  else if(d.opt){f.a=+d.opt;draw()}
- else if('learn'in d){save(f.x.id,{s:day(),d:day(1),b:0});view=='feed'||at<K.length-1?step(1):draw()}
+ else if('learn'in d){save(f.x.id,{s:day(),d:day(1),b:0});view=='feed'||(view=='theory'?S.th<L.length:at<K.length-1)?step(1):draw()}
  else if('undo'in d){save(f.x.id,{s:'',d:'',b:0});draw()}
  else if(d.go)step(+d.go);
  else if('open'in d){f.open=true;pane=0;show()}
  else if('ans'in d){const p=S.p[f.x.id],ok=d.ans=='1',early=p.d>day(),n=!ok?0:early?p.b:Math.min(p.b+1,6);// 때가 안 된 것을 미리 맞힌 것은 간격에 넣지 않는다
   save(f.x.id,{s:p.s,d:ok&&early?p.d:day(GAP[n]),b:n});f.done=true;step(1)}
+ else if(d.les){S.th=+d.les;local();pane=0;toc=false;go('theory')}
+ else if('toc'in d){toc=true;show()}
  else if(d.card)openCard(d.card);
  else if(d.edit){openCard(d.edit);pane=3;draw()}
  else if(d.seed){seed[d.seed]=draw1(d.seed,seed[d.seed]);b.lastChild.textContent=seed[d.seed]}
@@ -163,7 +180,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return
 box.addEventListener('click',e=>{const b=e.target.closest('button'),d=b?.dataset;if(e.target==box||d&&'close'in d)return box.close();if(!d)return;
  if(d.yes){S.st=S.st.filter(a=>a.id!=d.yes);S.cur='';local();box.close();show()}
  else if('to'in d){const o=S.st.find(a=>a.id==d.to)||newStory({});o.d=[o.d.trimEnd(),S.m[d.frag]].filter(Boolean).join('\n\n');o.t=Date.now();S.cur=o.id;local();box.close();part=1;go('build')}});
-for(const v of TABS)$('t-'+v).onclick=()=>go(v);
+for(const v of TABS)$('t-'+v).onclick=()=>{pane=0;toc=false;go(v)};
 addEventListener('keydown',e=>{if(box.open||e.target.matches('textarea,input'))return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
 // 다른 화면(Yarn과 Daily를 함께 연 경우)이 저장한 글을 다시 읽는다. 옛 글로 덮어쓰지 않게 하려는 것이다. 쓰는 중이면 화면은 건드리지 않는다
 const sync=()=>{const c=S.cur;read();if(S.st.some(o=>o.id==c)||!c)S.cur=c;if(!document.activeElement?.matches('textarea,input')&&!box.open)draw()};

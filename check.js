@@ -16,5 +16,11 @@ for(const s of SLOTS)if(!by[s.c])err(s.k,'없는 카드 '+s.c);
 for(const[a,b]of Object.entries(FROM))if(!by[a]||!by[b])err(a,'이어 쓰는 카드');
 for(const k in SEED){if(!SLOTS.some(s=>s.k==k))err(k,'뼈대에 없는 씨앗');if(k!='rule'&&new Set(SEED[k]).size!=SEED[k].length)err(k,'씨앗 중복')}
 {const n=rd('sw.js').match(/N = (\d+)/)[1];if([...rd('index.html').matchAll(/\?v=(\d+)/g)].some(m=>m[1]!=n))err('sw.js','index.html의 ?v= 번호와 다름')}
+const L=new Function(rd('theory.js')+';return L')();
+if(L.length!=Object.keys(NOTE).length)err('이론','레슨 수 '+L.length);
+L.forEach((x,i)=>{const e=m=>err(x.id,m);if(x.no!=i+1)e('차례');if(!x.ti||!x.t||!x.r)e('빈칸');if(x.k.length<1||x.p.length<2||x.w.length<3||x.d.length<3||x.m.length!=3||x.q.length<2)e('모자란 칸');
+ for(const[f,n]of[['p',2],['w',2],['d',2],['m',3],['q',2]])for(const v of x[f])if(v.length!=n||v.some(t=>!t))e(f+' 모양 '+v[0]);
+ if(/[<>&]/.test(JSON.stringify(x)))e('꺾쇠나 &')});
+if([...rd('index.html').matchAll(/src="(\w+\.js)\?/g)].some(m=>!rd('sw.js').includes(m[1])))err('sw.js','저장 목록에 빠진 파일');
 const long=K.filter(x=>x.ask.o.every((t,i)=>i==x.ask.ok||t.length<x.ask.o[x.ask.ok].length)).length;
-console.log(`${G.length}묶음 ${K.length}장, 정답이 가장 긴 물음 ${long}개, 문제 ${bad}개`);process.exit(bad?1:0);
+console.log(`${G.length}묶음 ${K.length}장, 이론 ${L.length}개, 정답이 가장 긴 물음 ${long}개, 문제 ${bad}개`);process.exit(bad?1:0);
