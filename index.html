@@ -50,8 +50,8 @@ dialog{border:0;border-radius:16px;padding:16px;width:min(340px,calc(100% - 28px
 <main id="app"></main><p role="status" id="msg"></p>
 <dialog id="sheet"></dialog>
 <nav aria-label="메뉴"><div><button id="t-feed">이어서</button><button id="t-theory">이론</button><button id="t-build">짓기</button><button id="t-mine">내 글</button><button id="t-all">전체</button><button id="t-help">도움말</button></div></nav>
-<script src="data.js?v=2"></script>
-<script src="theory.js?v=2"></script>
+<script src="data.js?v=3"></script>
+<script src="theory.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),app=$('app'),box=$('sheet'),esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
